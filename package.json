@@ -1,0 +1,20 @@
+{
+  "name": "ai-waste-assistant",
+  "version": "1.0.0",
+  "description": "AI-powered WhatsApp waste management assistant for Ghanaian residents",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "axios": "^1.7.9",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
