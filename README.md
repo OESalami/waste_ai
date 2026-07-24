@@ -163,7 +163,7 @@ curl -X POST http://localhost:3000/webhook \
 
 ## 8. Testing a Pickup Request (end-to-end conversation)
 
-Send these as separate `POST /webhook` calls (same `from` number), in order:
+Send these as separate `POST /api/whatsapp/webhook` calls (same `from` number), in order:
 
 1. `"I want someone to pick up my waste"`
 2. `"Household waste"`

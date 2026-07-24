@@ -11,6 +11,8 @@ import {
 import {
   sendTextMessage,
   fetchMediaAsBase64,
+  markMessageRead,
+  sendTypingIndicator,
 } from "../services/whatsapp.service.js";
 import {
   generatePickupReference,
@@ -54,6 +56,13 @@ export async function handleIncomingMessage(req, res) {
 
     if (!message) return; // status update / non-message webhook, ignore
 
+    const messageId = message.id;
+    if (messageId) {
+      markMessageRead(messageId).catch((error) =>
+        logError("whatsapp.controller.markMessageRead", error),
+      );
+    }
+
     const phoneNumber = message.from;
     const incomingSummary =
       message.type === "text"
@@ -68,9 +77,9 @@ export async function handleIncomingMessage(req, res) {
     });
 
     if (message.type === "text") {
-      await handleTextMessage(phoneNumber, message.text.body);
+      await handleTextMessage(phoneNumber, message.text.body, messageId);
     } else if (message.type === "image") {
-      await handleImageMessage(phoneNumber, message.image);
+      await handleImageMessage(phoneNumber, message.image, messageId);
     } else {
       await sendTextMessage(phoneNumber, FALLBACK_MESSAGES.UNSUPPORTED_MESSAGE);
     }
@@ -79,7 +88,7 @@ export async function handleIncomingMessage(req, res) {
   }
 }
 
-async function handleTextMessage(phoneNumber, text) {
+async function handleTextMessage(phoneNumber, text, incomingMessageId) {
   const conversation = getOrCreateConversation(phoneNumber);
   addMessage(phoneNumber, { role: "user", content: text });
 
@@ -93,14 +102,18 @@ async function handleTextMessage(phoneNumber, text) {
   }
 
   try {
-    await applyAgentResponse(phoneNumber, agentResponse);
+    await applyAgentResponse(phoneNumber, agentResponse, incomingMessageId);
   } catch (error) {
     logError("whatsapp.controller.handleTextMessage.applyAgentResponse", error);
     await sendTextMessage(phoneNumber, FALLBACK_MESSAGES.GENERIC);
   }
 }
 
-async function handleImageMessage(phoneNumber, imagePayload) {
+async function handleImageMessage(
+  phoneNumber,
+  imagePayload,
+  incomingMessageId,
+) {
   const conversation = getOrCreateConversation(phoneNumber);
   addMessage(phoneNumber, { role: "user", content: "[sent a photo]" });
 
@@ -136,7 +149,11 @@ async function handleImageMessage(phoneNumber, imagePayload) {
   updateConversation(phoneNumber, { pendingImage: image });
 
   try {
-    await applyAgentResponse(phoneNumber, result.agentResponse);
+    await applyAgentResponse(
+      phoneNumber,
+      result.agentResponse,
+      incomingMessageId,
+    );
   } catch (error) {
     logError(
       "whatsapp.controller.handleImageMessage.applyAgentResponse",
@@ -151,7 +168,11 @@ async function handleImageMessage(phoneNumber, imagePayload) {
  * conversation state, sends the reply, and finalizes the workflow
  * (saving the record + clearing conversation) if the AI marked it complete.
  */
-async function applyAgentResponse(phoneNumber, agentResponse) {
+async function applyAgentResponse(
+  phoneNumber,
+  agentResponse,
+  incomingMessageId = null,
+) {
   const { intent, status, data, userResponse } = agentResponse;
 
   const conversation = updateConversation(phoneNumber, {
@@ -169,6 +190,16 @@ async function applyAgentResponse(phoneNumber, agentResponse) {
   });
 
   addMessage(phoneNumber, { role: "assistant", content: userResponse });
+  if (incomingMessageId) {
+    await sendTypingIndicator(
+      phoneNumber,
+      incomingMessageId,
+      "typing_on",
+    ).catch((error) =>
+      logError("whatsapp.controller.sendTypingIndicator.on", error),
+    );
+  }
+
   await sendTextMessage(phoneNumber, userResponse);
 
   if (status === "completed" && intent === "REQUEST_PICKUP") {

@@ -51,6 +51,46 @@ export async function sendTextMessage(phoneNumber, message) {
   }
 }
 
+export async function markMessageRead(messageId) {
+  try {
+    await axios.post(
+      `${getBaseUrl()}/messages`,
+      {
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: messageId,
+      },
+      { headers: getAuthHeaders() },
+    );
+  } catch (error) {
+    logError("whatsapp.service.markMessageRead", error);
+  }
+}
+
+export async function sendTypingIndicator(
+  _phoneNumber,
+  messageId,
+  action = "typing_on",
+) {
+  try {
+    const type = action === "typing_off" ? "none" : "text";
+    await axios.post(
+      `${getBaseUrl()}/messages`,
+      {
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: messageId,
+        typing_indicator: {
+          type,
+        },
+      },
+      { headers: getAuthHeaders() },
+    );
+  } catch (error) {
+    logError("whatsapp.service.sendTypingIndicator", error);
+  }
+}
+
 /**
  * Resolves a WhatsApp media ID into a temporary, authenticated download URL.
  */
