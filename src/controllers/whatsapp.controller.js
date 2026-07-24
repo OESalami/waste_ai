@@ -181,6 +181,61 @@ async function applyAgentResponse(
     data,
   });
 
+  const requiredFieldsByIntent = {
+    REQUEST_PICKUP: [
+      "wasteType",
+      "quantity",
+      "location",
+      "contactNumber",
+      "pickupTime",
+    ],
+    REPORT_INCIDENT: ["location", "description"],
+  };
+
+  const followUpQuestions = {
+    REQUEST_PICKUP: {
+      wasteType: "What type of waste should be picked up?",
+      quantity:
+        "How much waste do you have? (e.g., bags, buckets, or containers?)",
+      location:
+        "Where is the waste located? Please give an address or a nearby landmark.",
+      contactNumber:
+        "What is the best phone number for the collector to call when they are nearby?",
+      pickupTime:
+        "When would you like the waste to be picked up? (ASAP, or a specific date/time/schedule)",
+    },
+    REPORT_INCIDENT: {
+      location:
+        "Where is the incident located? Please give an address or a nearby landmark.",
+      description:
+        "Please describe the problem in a short sentence so I can complete the report.",
+    },
+  };
+
+  if (status === "completed" && requiredFieldsByIntent[intent]) {
+    const missingRequired = requiredFieldsByIntent[intent].filter(
+      (field) => !conversation.data?.[field] || conversation.data?.[field] === "",
+    );
+    if (missingRequired.length > 0) {
+      const firstMissing = missingRequired[0];
+      const recoveryMessage =
+        `I still need one more detail to complete your ${
+          intent === "REQUEST_PICKUP" ? "pickup request" : "incident report"
+        }: ${followUpQuestions[intent][firstMissing]}`;
+
+      logInfo("whatsapp.controller.applyAgentResponse", {
+        phoneNumber,
+        warning:
+          `${intent} was marked completed by AI but required fields were still missing.`,
+        missingFields: missingRequired,
+      });
+
+      updateConversation(phoneNumber, { status: "collecting_information" });
+      await sendTextMessage(phoneNumber, recoveryMessage);
+      return;
+    }
+  }
+
   logInfo("whatsapp.controller.applyAgentResponse", {
     phoneNumber,
     intent,

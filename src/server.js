@@ -14,7 +14,7 @@ function checkEnv() {
   if (missing.length > 0) {
     console.warn(
       `[startup] Warning: missing environment variables: ${missing.join(", ")}. ` +
-        "The server will start, but related features will fail until these are set. See .env.example."
+        "The server will start, but related features will fail until these are set. See .env.example.",
     );
   }
 }
